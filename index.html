@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لعبة Top 10 التحدي</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --text: #f8fafc;
+      --correct: #22c55e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text); padding: 20px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 600px; }
+    
+    h1 { text-align: center; color: var(--accent); margin-bottom: 20px; font-size: 2rem; }
+    
+    .card { background: var(--card-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+    
+    input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: none; font-size: 1rem; }
+    input, select { background: #334155; color: white; }
+    button { background: var(--accent); color: #000; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    button:hover { background: var(--accent-hover); color: white; }
+
+    .scoreboard { display: flex; justify-content: space-around; background: #334155; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+    .team-score { text-align: center; }
+    .team-score span { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+
+    .top10-list { display: flex; flex-direction: column; gap: 8px; margin-top: 15px; }
+    .item { background: #334155; padding: 12px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .item.revealed { background: var(--correct); color: white; font-weight: bold; }
+    .item .number { font-weight: bold; width: 30px; }
+    
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🔥 تحدي Top 10</h1>
+
+  <!-- إعدادات اللعبة -->
+  <div id="setup-screen" class="card">
+    <h3>إعداد اللعبة</h3>
+    <label>فئة الأسئلة:</label>
+    <select id="category-select">
+      <option value="cars">🚗 سيارات ومحركات</option>
+      <option value="sports">⚽ رياضة</option>
+      <option value="general">🧠 معلومات عامة</option>
+    </select>
+
+    <label>اسم الفريق الأول:</label>
+    <input type="text" id="team1-name" value="الفريق الأول">
+
+    <label>اسم الفريق الثاني:</label>
+    <input type="text" id="team2-name" value="الفريق الثاني">
+
+    <button onclick="startGame()">ابدأ اللعبة 🚀</button>
+  </div>
+
+  <!-- الشاشة الرئيسية للعب -->
+  <div id="game-screen" class="hidden">
+    <div class="scoreboard">
+      <div class="team-score">
+        <p id="t1-display">الفريق 1</p>
+        <span id="t1-score">0</span>
+      </div>
+      <div class="team-score">
+        <p id="t2-display">الفريق 2</p>
+        <span id="t2-score">0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="question-title" style="text-align: center; color: var(--accent);">عنوان السؤال...</h2>
+      <div class="top10-list" id="answers-container"></div>
+      <button onclick="nextRound()" style="margin-top: 20px; background: #e2e8f0;">الجولة التالية ⏭️</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // بنك الأسئلة (تقدر تضيف وتعدل القائمة بسهولة)
+  const questionsBank = {
+    cars: [
+      { question: "أكثر 10 شركات سيارات مبيعاً في العالم", answers: ["تويوتا", "فولكس فاجن", "هيونداي", "جنرال موتورز", "فورد", "هوندا", "نيسان", "بي إم دبليو", "سوزوكي", "مرسيدس"] }
+    ],
+    sports: [
+      { question: "أكثر 10 أندية فوزاً بدوري أبطال أوروبا", answers: ["ريال مدريد", "ميلان", "بايرن ميونخ", "ليفربول", "برشلونة", "أياكس", "إنتر ميلان", "مانشستر يونايتد", "يوفنتوس", "تشيلسي"] }
+    ],
+    general: [
+      { question: "أكبر 10 دول في العالم من حيث المساحة", answers: ["روسيا", "كندا", "الصين", "أمريكا", "البرازيل", "أستراليا", "الهند", "الارجنتين", "كازاخستان", "الجزائر"] }
+    ]
+  };
+
+  let scores = { t1: 0, t2: 0 };
+  let currentAnswers = [];
+
+  function startGame() {
+    const t1 = document.getElementById('team1-name').value || "الفريق الأول";
+    const t2 = document.getElementById('team2-name').value || "الفريق الثاني";
+    
+    document.getElementById('t1-display').innerText = t1;
+    document.getElementById('t2-display').innerText = t2;
+
+    document.getElementById('setup-screen').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    const category = document.getElementById('category-select').value;
+    const qData = questionsBank[category][0]; // يأخذ أول سؤال كمثال
+
+    document.getElementById('question-title').innerText = qData.question;
+    currentAnswers = qData.answers;
+
+    const container = document.getElementById('answers-container');
+    container.innerHTML = '';
+
+    currentAnswers.forEach((ans, index) => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML = `<span class="number">#${index + 1}</span> <span class="answer-text">❓❓❓</span>`;
+      item.onclick = () => revealAnswer(item, ans);
+      container.appendChild(item);
+    });
+  }
+
+  function revealAnswer(element, text) {
+    if (!element.classList.contains('revealed')) {
+      element.classList.add('revealed');
+      element.querySelector('.answer-text').innerText = text;
+    }
+  }
+
+  function nextRound() {
+    alert("جاهز للجولة اللي بعدها؟ تقدر تضيف أرقام وأسئلة إضافية للكود بسهولة!");
+  }
+</script>
+</body>
+</html>
